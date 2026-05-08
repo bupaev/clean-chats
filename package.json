@@ -1,0 +1,23 @@
+{
+  "name": "cleanchats",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Selective Telegram chat scrubber by keyword list. Local-only, no third-party.",
+  "scripts": {
+    "scan": "tsx scrubber.ts",
+    "scan:verbose": "tsx scrubber.ts --verbose",
+    "apply": "tsx scrubber.ts --apply",
+    "apply:verbose": "tsx scrubber.ts --apply --verbose",
+    "wipe": "tsx scrubber.ts --wipe-secrets"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "input": "^1.0.1",
+    "telegram": "^2.22.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "tsx": "^4.7.0",
+    "typescript": "^5.3.3"
+  }
+}

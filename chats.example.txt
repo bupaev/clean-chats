@@ -1,0 +1,12 @@
+# One chat per line. Leave the file empty (or delete it) to scan ALL dialogs.
+# Format:
+#   @username        — for public users / channels / groups with @username
+#   123456789        — for numeric chat ID
+#   "Chat Title"     — exact title match (in quotes)
+#   me               — Saved Messages
+#
+# Lines starting with # are comments.
+
+# @somechannel
+# "Family"
+# me

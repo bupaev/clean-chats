@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.local
+*.session
+*.session-journal
+session.txt
+scrubber.log
+*.log
+
+# never commit your actual keywords/chats — only the .example versions are tracked
+keywords.txt
+chats.txt
+chats.candidates.txt
