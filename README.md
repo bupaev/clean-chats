@@ -163,6 +163,28 @@ npm run scan:verbose  # also prints every matched message as it is found
 
 This authenticates (interactive on first run only — afterwards a `.session` file is reused), enumerates dialogs, matches against keywords, writes `scrubber.log` with the full breakdown, and writes `chats.candidates.txt` listing every chat that had at least one hit.
 
+#### Limiting to a date range
+
+By default the scan walks the entire history. To scan only messages from a
+certain date onward (or a closed window), pass `--since` / `--until` (format
+`YYYY-MM-DD`, local time, `--until` is inclusive of the whole day):
+
+```bash
+npx tsx scrubber.ts --since 2024-01-01                    # on/after Jan 1 2024
+npx tsx scrubber.ts --since 2024-01-01 --until 2024-06-30 # closed window
+```
+
+Through the npm scripts, forward the flags after `--`:
+
+```bash
+npm run scan -- --since 2026-01-01
+npm run apply -- --since 2025-06-01 --until 2025-12-31
+```
+
+Because Telegram is iterated newest→oldest, `--since` lets the scan **stop
+early** the moment it crosses below the start date — it does not read the older
+bulk of a huge chat. Both flags also work with `--apply` and `--revoke`.
+
 When the scan finishes, you get a menu:
 
 ```
