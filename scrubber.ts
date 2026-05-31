@@ -7,6 +7,13 @@
  *   tsx scrubber.ts --verbose    # show every match
  *   tsx scrubber.ts --wipe-secrets  # securely remove .env / .session / keywords / chats
  *
+ * Date range (optional, only messages within the window are scanned):
+ *   tsx scrubber.ts --since 2024-01-01           # only messages on/after this date
+ *   tsx scrubber.ts --since 2024-01-01 --until 2024-06-30  # a closed window
+ *   Dates are YYYY-MM-DD (interpreted in local time, --until is inclusive of
+ *   the whole day). Because Telegram is iterated newest→oldest, --since lets
+ *   the scan stop early instead of walking the entire history.
+ *
  * Files:
  *   .env          API credentials (TG_API_ID, TG_API_HASH)
  *   keywords.txt  one keyword per line, # for comments, case-insensitive substring match
@@ -47,6 +54,37 @@ const APPLY = args.includes("--apply");
 const VERBOSE = args.includes("--verbose");
 const REVOKE = args.includes("--revoke");
 const WIPE = args.includes("--wipe-secrets");
+
+// --since / --until accept a YYYY-MM-DD value in the following arg.
+// SINCE is the start of that day (00:00 local); UNTIL is the end of that day
+// (23:59:59 local) so the bound is inclusive. Stored as unix seconds to match
+// Telegram's msg.date. null = unbounded on that side.
+function readDateFlag(flag: string, endOfDay: boolean): number | null {
+  const i = args.indexOf(flag);
+  if (i === -1) return null;
+  const raw = args[i + 1];
+  if (!raw || raw.startsWith("--")) {
+    console.error(`${flag} needs a date argument, e.g. ${flag} 2024-01-01`);
+    process.exit(1);
+  }
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
+  if (!m) {
+    console.error(`${flag} must be YYYY-MM-DD (got "${raw}")`);
+    process.exit(1);
+  }
+  const [, y, mo, d] = m;
+  const dt = endOfDay
+    ? new Date(+y, +mo - 1, +d, 23, 59, 59, 999)
+    : new Date(+y, +mo - 1, +d, 0, 0, 0, 0);
+  return Math.floor(dt.getTime() / 1000);
+}
+
+const SINCE = readDateFlag("--since", false);
+const UNTIL = readDateFlag("--until", true);
+if (SINCE !== null && UNTIL !== null && SINCE > UNTIL) {
+  console.error("--since is after --until; nothing would match.");
+  process.exit(1);
+}
 
 type ChatTarget = { kind: "username" | "id" | "title" | "me"; value: string };
 
@@ -124,6 +162,12 @@ async function main() {
     if (targets.length === 0) console.log("No chats.txt — scanning ALL dialogs");
     else console.log(`chats.txt: ${targets.length} target(s)`);
 
+    if (SINCE !== null || UNTIL !== null) {
+      const from = SINCE !== null ? new Date(SINCE * 1000).toISOString().slice(0, 10) : "beginning";
+      const to = UNTIL !== null ? new Date(UNTIL * 1000).toISOString().slice(0, 10) : "now";
+      console.log(`Date window: ${from} → ${to} (messages outside are ignored)`);
+    }
+
     // refetch dialog list each scan so newly-added chats in chats.txt resolve
     console.log("Fetching dialog list...");
     const dialogs = await client.getDialogs({ limit: 500 });
@@ -178,6 +222,14 @@ async function main() {
 
       try {
         for await (const msg of client.iterMessages(dialog.id, { limit: undefined })) {
+          // Date window. iterMessages yields newest→oldest, so:
+          //   • messages newer than --until are skipped (we're not there yet);
+          //   • once we drop below --since, every remaining message is older,
+          //     so we stop iterating this dialog entirely.
+          const msgDate = msg.date || 0;
+          if (UNTIL !== null && msgDate > UNTIL) continue;
+          if (SINCE !== null && msgDate < SINCE) break;
+
           scanned++;
           const text = extractSearchableText(msg);
 
